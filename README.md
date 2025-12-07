@@ -4,6 +4,8 @@
 
 最近出た **Gemini 3 Pro** で「ポーカーゲーム作って」ってお願いしたら、なんかすごいの出来上がっちゃいました。
 
+[hand-gesture-poker](https://sinjorjob.github.io/Hand-Gesture-Poker/)
+
 ### できたもの
 
 - ハンドジェスチャーでカード選択できるポーカーゲーム
