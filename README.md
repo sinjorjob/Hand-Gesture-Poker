@@ -6,6 +6,9 @@
 
 [hand-gesture-poker](https://sinjorjob.github.io/Hand-Gesture-Poker/)
 
+<img width="1354" height="613" alt="image" src="https://github.com/user-attachments/assets/1d8c607b-6d64-4ba7-8ce7-8ff7d96ab410" />
+
+
 ### できたもの
 
 - ハンドジェスチャーでカード選択できるポーカーゲーム
