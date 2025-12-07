@@ -1,0 +1,1725 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1920, initial-scale=0.75">
+    <title>ハンドジェスチャー・ポーカー</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700&family=Mochiy+Pop+One&display=swap" rel="stylesheet">
+    <!-- MediaPipe Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    <style>
+/* Button Group for Design & Music */
+.button-group {
+    position: fixed;
+    top: 50%;
+    right: 200px;
+    transform: translateY(-50%);
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+}
+
+body {
+    margin: 0;
+    padding: 0;
+    font-family: 'M PLUS Rounded 1c', sans-serif;
+    background-color: #222;
+    color: white;
+    overflow: hidden;
+}
+
+.container {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background-color: #050505;
+    /* VIP Room Atmosphere */
+    background-image:
+        /* Spotlight from top */
+        radial-gradient(circle at 50% 0%, rgba(60, 60, 80, 0.3) 0%, transparent 60%),
+        /* Subtle Wall Pattern */
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.01) 0px, rgba(255,255,255,0.01) 1px, transparent 1px, transparent 30px),
+        repeating-linear-gradient(-45deg, rgba(255,255,255,0.01) 0px, rgba(255,255,255,0.01) 1px, transparent 1px, transparent 30px);
+    perspective: 1000px;
+    overflow: hidden;
+}
+
+/* Logo Styling */
+.logo-container {
+    position: absolute;
+    top: 1%;
+    left: 0;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    z-index: 10;
+    pointer-events: none;
+    animation: logoBounce 3s ease-in-out infinite alternate;
+}
+
+.game-logo {
+    font-family: 'Mochiy Pop One', sans-serif;
+    font-size: 6vw;
+    margin: 0;
+    line-height: 1;
+    position: relative;
+    white-space: nowrap;
+
+    color: #8B4513;
+    -webkit-text-stroke: 12px #8B4513;
+    paint-order: stroke fill;
+
+    filter:
+        drop-shadow(0 5px 0 rgba(0,0,0,0.5))
+        drop-shadow(0 0 20px rgba(255, 255, 255, 0.8));
+}
+
+.game-logo::before {
+    content: attr(data-text);
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+
+    color: white;
+    -webkit-text-stroke: 6px white;
+}
+
+.game-logo::after {
+    content: attr(data-text);
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2;
+
+    background:
+        linear-gradient(110deg, transparent 35%, rgba(255,255,255,0.9) 50%, transparent 65%),
+        linear-gradient(to right, #ff0000 0%, #ff9a00 14%, #ffff00 28%, #00ff00 42%, #00ffff 57%, #0000ff 71%, #9900ff 85%, #ff00ff 100%);
+    background-size: 200% 100%, 100% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+
+    -webkit-text-stroke: 0;
+
+    animation: shine 4s infinite linear;
+}
+
+@keyframes shine {
+    0% { background-position: 200% 0, 0 0; }
+    100% { background-position: -200% 0, 0 0; }
+}
+
+@keyframes logoBounce {
+    from { transform: scale(1); }
+    to { transform: scale(1.05); }
+}
+
+/* リアルなポーカーテーブル */
+.table-background {
+    position: absolute;
+    width: 140vw;
+    height: 160vh;
+    top: 10%;
+    left: 50%;
+    transform: translateX(-50%) rotateX(25deg);
+    z-index: 0;
+    pointer-events: none;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.table-border {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    background: #1a1a1a;
+    border-radius: 50%;
+    box-shadow:
+        0 30px 60px rgba(0,0,0,0.8),
+        inset 0 0 30px rgba(0,0,0,0.9),
+        inset 0 0 5px rgba(255,255,255,0.15);
+    background-image:
+        url("data:image/svg+xml,%3Csvg width='100' height='100' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.6' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.15'/%3E%3C/svg%3E");
+}
+
+.table-felt {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 85%;
+    height: 85%;
+    z-index: 2;
+    background-color: #355E3B;
+    border-radius: 50%;
+    box-shadow:
+        inset 0 0 50px rgba(0,0,0,0.8),
+        0 0 15px rgba(0,0,0,0.5);
+    background-image:
+        radial-gradient(circle at 50% 40%, rgba(255,255,255,0.1) 0%, rgba(0,0,0,0.3) 60%),
+        url("data:image/svg+xml,%3Csvg width='200' height='200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.2' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.08'/%3E%3C/svg%3E");
+    border: 2px solid rgba(0,0,0,0.3);
+}
+
+/* Camera and Canvas styling */
+.input_video {
+    display: none;
+}
+
+.output_canvas {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1);
+    z-index: 9999;
+    pointer-events: none;
+    opacity: 1;
+    filter: drop-shadow(0 0 10px rgba(0, 255, 255, 0.5));
+}
+
+/* Game UI Overlay */
+.game-ui {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: center;
+    padding: 20px;
+    padding-top: 12vh;
+    gap: 2vh;
+    box-sizing: border-box;
+    transform-style: preserve-3d;
+    transform: rotateX(10deg);
+}
+
+.cpu-area, .player-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px;
+    border-radius: 20px;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+}
+
+.cpu-area h2, .player-area h2 {
+    margin: 0 0 5px 0;
+    font-family: 'Mochiy Pop One', sans-serif;
+    font-size: 1.8rem;
+    color: #fff;
+    letter-spacing: 1px;
+    text-shadow: 2px 2px 0px rgba(0,0,0,0.3);
+}
+
+.hand-rank {
+    height: 30px;
+    font-family: 'M PLUS Rounded 1c', sans-serif;
+    font-weight: 700;
+    font-size: 1.5rem;
+    color: #fff;
+    margin-bottom: 10px;
+    text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+    opacity: 0;
+    transition: opacity 0.5s, transform 0.5s;
+    transform: scale(0.8);
+}
+
+.hand-rank.show {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.hand-container {
+    display: flex;
+    gap: 12px;
+    min-height: 145px;
+    justify-content: center;
+    perspective: 800px;
+}
+
+/* リアルなカードデザイン */
+.card {
+    width: 90px;
+    height: 126px;
+    background-color: transparent;
+    border-radius: 5px;
+    position: relative;
+    box-shadow:
+        1px 1px 0 #ccc,
+        2px 2px 0 #bbb,
+        3px 3px 0 #aaa,
+        4px 4px 0 #999,
+        5px 5px 10px rgba(0,0,0,0.5),
+        10px 10px 20px rgba(0,0,0,0.3);
+    transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.3s;
+    transform-style: preserve-3d;
+    user-select: none;
+}
+
+.card::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.4) 0%, rgba(255,255,255,0) 40%, rgba(0,0,0,0.05) 100%);
+    border-radius: 5px;
+    pointer-events: none;
+    mix-blend-mode: overlay;
+}
+
+.card::before {
+    display: none;
+}
+
+.card.selected {
+    transform: translateY(-40px) scale(1.15) rotateX(5deg);
+    box-shadow:
+        0 20px 40px rgba(0,0,0,0.4),
+        0 0 0 4px #FFD700,
+        0 0 20px #FFD700;
+    filter: brightness(1.1);
+    z-index: 100;
+}
+
+.card.new-card {
+    animation: newCardFlash 1s ease-out forwards;
+}
+
+@keyframes newCardFlash {
+    0% { box-shadow: 0 0 50px #fff; transform: scale(1.2) rotateY(180deg); }
+    100% { box-shadow: 0 5px 15px rgba(0,0,0,0.5); transform: scale(1) rotateY(0); }
+}
+
+.card.back {
+    background-image: url('https://deckofcardsapi.com/static/img/back.png');
+    background-size: cover;
+    background-position: center;
+    background-color: transparent;
+    border: none;
+}
+
+.card.back::after {
+    display: none;
+}
+
+.message-area {
+    text-align: center;
+    pointer-events: none;
+}
+
+#game-message {
+    font-family: 'Mochiy Pop One', sans-serif;
+    font-size: 3rem;
+    color: #fff;
+    text-shadow: 3px 3px 0px rgba(0,0,0,0.2);
+    margin: 0;
+}
+
+@keyframes glow {
+    from { text-shadow: 0 0 10px #fff; }
+    to { text-shadow: 0 0 20px #fff, 0 0 30px #ffed4a; }
+}
+
+.controls-area {
+    display: flex;
+    justify-content: center;
+    gap: 40px;
+    margin-bottom: 40px;
+    transform: translateZ(50px);
+}
+
+.game-btn {
+    padding: 15px 40px;
+    font-size: 18px;
+    font-family: 'M PLUS Rounded 1c', sans-serif;
+    font-weight: 700;
+    background: rgba(0, 0, 0, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 50px;
+    color: #fff;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    box-shadow:
+        0 4px 6px rgba(0,0,0,0.3),
+        inset 0 1px 0 rgba(255,255,255,0.2);
+    transition: all 0.2s ease;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    position: relative;
+    overflow: hidden;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+}
+
+.game-btn::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: linear-gradient(120deg, transparent, rgba(255,255,255,0.1), transparent);
+    transform: translateX(-100%);
+    transition: 0.5s;
+}
+
+.game-btn.hovered {
+    transform: translateY(-2px);
+    background: rgba(255, 255, 255, 0.1);
+    border-color: #fff;
+    box-shadow:
+        0 8px 15px rgba(0,0,0,0.4),
+        0 0 10px rgba(255,255,255,0.2);
+}
+
+.game-btn.hovered::before {
+    transform: translateX(100%);
+}
+
+.game-btn:disabled {
+    background: rgba(0, 0, 0, 0.3);
+    color: #666;
+    border-color: #444;
+    box-shadow: none;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* Stats Board */
+.stats-board {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    z-index: 100;
+    background: rgba(0, 0, 0, 0.6);
+    border: 2px solid #d4af37;
+    border-radius: 10px;
+    padding: 15px;
+    font-family: 'Mochiy Pop One', sans-serif;
+    color: #d4af37;
+    box-shadow: 0 0 15px rgba(0,0,0,0.5);
+    backdrop-filter: blur(5px);
+    transform: rotate(-2deg);
+}
+
+.stat-row {
+    font-size: 1.2rem;
+    margin: 5px 0;
+    text-shadow: 1px 1px 0 #000;
+}
+
+.stat-row span {
+    color: #fff;
+    margin-left: 10px;
+    font-weight: bold;
+}
+
+/* Music Toggle & Design Toggle Buttons */
+.music-toggle, .design-toggle {
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    padding: 14px 28px;
+    min-width: 140px;
+    text-align: center;
+    border-radius: 30px;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(8px);
+    color: rgba(255,255,255,0.95);
+    border: 1px solid rgba(255,255,255,0.2);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+    cursor: pointer;
+    transition: all 0.25s ease;
+    outline: none;
+    white-space: nowrap;
+}
+
+.music-toggle:hover, .design-toggle:hover {
+    background: rgba(30,30,30,0.85);
+    border-color: rgba(255,215,0,0.6);
+    color: #ffd700;
+    box-shadow: 0 4px 20px rgba(255,215,0,0.15);
+    transform: translateY(-1px);
+}
+
+.music-toggle.playing {
+    border-color: rgba(0,255,100,0.6);
+    color: #00ff64;
+    box-shadow: 0 0 16px rgba(0,255,100,0.25);
+    animation: pulseMusic 2s infinite;
+}
+
+@keyframes pulseMusic {
+    0%, 100% { box-shadow: 0 0 12px rgba(0,255,100,0.2); }
+    50% { box-shadow: 0 0 20px rgba(0,255,100,0.35); }
+}
+
+.design-toggle:hover, .design-toggle.hovered {
+    color: #00ff9d;
+    border-color: rgba(0,255,157,0.5);
+}
+
+/* Quick Controls Container */
+.quick-controls {
+    position: fixed;
+    top: 50%;
+    left: 32px;
+    transform: translateY(-50%);
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+/* =========================================
+   Espoir Theme (Kaiji Style)
+   ========================================= */
+
+/* Card Back - Espoir Style */
+.theme-espoir .card.back {
+    background-image:
+        linear-gradient(45deg, rgba(255,255,255,0.5) 1px, transparent 1px),
+        linear-gradient(-45deg, rgba(255,255,255,0.5) 1px, transparent 1px) !important;
+    background-color: #004098 !important;
+    background-size: 12px 12px !important;
+    background-position: center !important;
+    border: 4px solid #fff !important;
+    box-shadow: 2px 2px 5px rgba(0,0,0,0.8);
+    border-radius: 4px;
+}
+
+/* Card Front - Espoir Style */
+.theme-espoir .card:not(.back) {
+    background-image: none !important;
+    background-color: #000 !important;
+    border: 2px solid #333 !important;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+    overflow: hidden;
+    border-radius: 8px;
+    box-shadow: 0 0 5px rgba(0,0,0,0.8);
+}
+
+/* Rank (Top Left - Red Letter Style) */
+.theme-espoir .card:not(.back)::before {
+    content: attr(data-rank);
+    position: absolute;
+    top: 5px;
+    left: 8px;
+    font-size: 2.5rem;
+    font-weight: 900;
+    color: #d50000;
+    z-index: 2;
+    font-family: 'Arial Black', 'Impact', sans-serif;
+    display: block;
+    text-shadow:
+        2px 2px 0 #fff,
+        -1px -1px 0 #fff,
+        1px -1px 0 #fff,
+        -1px 1px 0 #fff,
+        1px 1px 0 #fff;
+    font-style: italic;
+    -webkit-text-stroke: 0;
+}
+
+/* Suit (Center - Neon Colored Style) */
+.theme-espoir .card:not(.back)::after {
+    content: attr(data-suit);
+    font-size: 7rem;
+    line-height: 1;
+    z-index: 1;
+    font-family: 'Segoe UI Symbol', 'Arial', sans-serif;
+
+    position: absolute;
+    top: 55%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: auto;
+    height: auto;
+    background: none;
+    mix-blend-mode: normal;
+    border-radius: 0;
+    opacity: 1;
+
+    filter: drop-shadow(0 0 5px currentColor);
+    text-shadow: none;
+}
+
+/* Hearts -> Pink */
+.theme-espoir .card[data-suit="♥"]:not(.back)::after {
+    color: #ff4081;
+    text-shadow: 0 0 10px #ff4081;
+}
+
+/* Diamonds -> Yellow */
+.theme-espoir .card[data-suit="♦"]:not(.back)::after {
+    color: #ffeb3b;
+    text-shadow: 0 0 10px #ffeb3b;
+}
+
+/* Spades -> Blue */
+.theme-espoir .card[data-suit="♠"]:not(.back)::after {
+    color: #00e5ff;
+    text-shadow: 0 0 10px #00e5ff;
+}
+
+/* Clubs -> Green */
+.theme-espoir .card[data-suit="♣"]:not(.back)::after {
+    color: #76ff03;
+    text-shadow: 0 0 10px #76ff03;
+}
+
+/* Espoir UI Adjustments */
+.theme-espoir .game-btn {
+    background: #37474f;
+    border: 2px solid #cfd8dc;
+    box-shadow: 4px 4px 0 #000;
+    border-radius: 5px;
+    text-shadow: none;
+    color: #fff;
+}
+
+.theme-espoir .game-btn:hover {
+    background: #455a64;
+    transform: translate(2px, 2px);
+    box-shadow: 2px 2px 0 #000;
+}
+
+.theme-espoir #game-message {
+    color: #ffeb3b;
+    text-shadow: 2px 2px 0 #b71c1c;
+}
+
+.theme-espoir .card {
+    box-shadow: 2px 2px 5px rgba(0,0,0,0.5);
+}
+
+.theme-espoir .card.selected {
+    transform: translateY(-40px) scale(1.15) rotateX(5deg);
+    box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+}
+
+/* Toast Notification */
+.toast {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0.9);
+
+    background: rgba(18, 18, 18, 0.85);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+
+    color: #ffffff;
+    font-family: 'Mochiy Pop One', sans-serif;
+    font-size: 1.6rem;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+
+    padding: 18px 48px;
+    padding-left: 60px;
+    border-radius: 999px;
+
+    border: 1px solid rgba(255, 255, 255, 0.15);
+
+    box-shadow:
+        0 10px 30px rgba(0, 0, 0, 0.2),
+        0 4px 10px rgba(0, 0, 0, 0.1);
+
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.4s cubic-bezier(0.215, 0.610, 0.355, 1.000);
+    z-index: 20000;
+}
+
+.toast::before {
+    content: '';
+    position: absolute;
+    left: 18px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: #00ff9d;
+    box-shadow: 0 0 8px rgba(0, 255, 157, 0.6);
+}
+
+.toast::after {
+    display: none !important;
+}
+
+.toast.show {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Logo -->
+        <div class="logo-container">
+            <h1 class="game-logo" data-text="CASINO NIGHT">CASINO NIGHT</h1>
+        </div>
+
+        <!-- Stats Board -->
+        <div class="stats-board">
+            <div class="stat-row">WIN: <span id="stat-win">0</span></div>
+            <div class="stat-row">LOSE: <span id="stat-lose">0</span></div>
+            <div class="stat-row">RATE: <span id="stat-rate">0%</span></div>
+        </div>
+
+        <!-- Button Group: Design & Music (No Overlap) -->
+        <div class="button-group">
+            <button id="btn-design" class="design-toggle">🎨 テーマ</button>
+            <button id="btn-music" class="music-toggle playing">🔊 BGM</button>
+        </div>
+        <!-- Audio generated via Web Audio API -->
+
+        <!-- Toast Notification -->
+        <div id="toast-message" class="toast"></div>
+
+        <!-- 背景用のテーブル要素 -->
+        <div class="table-background">
+            <div class="table-felt"></div>
+            <div class="table-border"></div>
+        </div>
+
+        <!-- Camera Feed (Mirrored) -->
+        <video class="input_video"></video>
+        <canvas class="output_canvas"></canvas>
+
+        <!-- Game UI Overlay -->
+        <div class="game-ui">
+            <div class="cpu-area">
+                <h2>DEALER</h2>
+                <div id="cpu-hand-rank" class="hand-rank"></div>
+                <div id="cpu-hand" class="hand-container">
+                    <!-- CPU Cards will go here -->
+                </div>
+            </div>
+
+            <div class="message-area">
+                <h1 id="game-message">読み込み中...</h1>
+            </div>
+
+            <div class="player-area">
+                <h2>YOU</h2>
+                <div id="player-hand-rank" class="hand-rank"></div>
+                <div id="player-hand" class="hand-container">
+                    <!-- Player Cards will go here -->
+                </div>
+            </div>
+
+            <div class="controls-area">
+                <button id="btn-draw" class="game-btn">交換 (DRAW)</button>
+                <button id="btn-showdown" class="game-btn">勝負 (SHOWDOWN)</button>
+                <button id="btn-reset" class="game-btn" style="display:none;">もう一度</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+// ==================== poker.js ====================
+class Card {
+    constructor(suit, rank) {
+        this.suit = suit;
+        this.rank = rank;
+    }
+
+    toString() {
+        const rankStr = {1: 'A', 11: 'J', 12: 'Q', 13: 'K'}[this.rank] || this.rank;
+        return `${this.suit}${rankStr}`;
+    }
+
+    get color() {
+        return (this.suit === '♥' || this.suit === '♦') ? 'red' : 'black';
+    }
+
+    get imageUrl() {
+        let r = this.rank;
+        if (r === 1) r = 'A';
+        else if (r === 10) r = '0';
+        else if (r === 11) r = 'J';
+        else if (r === 12) r = 'Q';
+        else if (r === 13) r = 'K';
+
+        const s = {'♠':'S', '♥':'H', '♦':'D', '♣':'C'}[this.suit];
+
+        return `https://deckofcardsapi.com/static/img/${r}${s}.png`;
+    }
+}
+
+class Deck {
+    constructor() {
+        this.cards = [];
+        const suits = ['♠', '♥', '♦', '♣'];
+        for (let suit of suits) {
+            for (let i = 1; i <= 13; i++) {
+                this.cards.push(new Card(suit, i));
+            }
+        }
+        this.shuffle();
+    }
+
+    shuffle() {
+        for (let i = this.cards.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [this.cards[i], this.cards[j]] = [this.cards[j], this.cards[i]];
+        }
+    }
+
+    draw() {
+        return this.cards.pop();
+    }
+}
+
+function evaluateHand(cards) {
+    const counts = {};
+    for (let card of cards) {
+        const r = card.rank === 1 ? 14 : card.rank;
+        counts[r] = (counts[r] || 0) + 1;
+    }
+
+    const values = Object.values(counts).sort((a, b) => b - a);
+
+    if (values[0] === 4) return { score: 700, name: "フォーカード" };
+    if (values[0] === 3 && values[1] === 2) return { score: 600, name: "フルハウス" };
+    if (values[0] === 3) return { score: 300, name: "スリーカード" };
+    if (values[0] === 2 && values[1] === 2) return { score: 200, name: "ツーペア" };
+    if (values[0] === 2) return { score: 100, name: "ワンペア" };
+
+    return { score: 0, name: "ハイカード" };
+}
+
+// ==================== hand-tracking.js ====================
+const videoElement = document.getElementsByClassName('input_video')[0];
+const canvasElement = document.getElementsByClassName('output_canvas')[0];
+const canvasCtx = canvasElement.getContext('2d');
+
+let hoverTarget = null;
+let hoverStartTime = 0;
+const HOVER_THRESHOLD = 750;
+
+function onResults(results) {
+    canvasCtx.save();
+    canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+
+    if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+        const landmarks = results.multiHandLandmarks[0];
+
+        canvasCtx.save();
+
+        const dpr = window.devicePixelRatio || 1;
+        const lineWidth = 40 * dpr;
+
+        canvasCtx.lineCap = 'round';
+        canvasCtx.lineJoin = 'round';
+
+        canvasCtx.beginPath();
+        const w = canvasElement.width;
+        const h = canvasElement.height;
+        canvasCtx.moveTo(landmarks[0].x * w, landmarks[0].y * h);
+        canvasCtx.lineTo(landmarks[5].x * w, landmarks[5].y * h);
+        canvasCtx.lineTo(landmarks[17].x * w, landmarks[17].y * h);
+        canvasCtx.closePath();
+        canvasCtx.fillStyle = '#FFFFFF';
+        canvasCtx.fill();
+
+        drawConnectors(canvasCtx, landmarks, HAND_CONNECTIONS, {color: '#FFFFFF', lineWidth: lineWidth});
+        drawLandmarks(canvasCtx, landmarks, {color: '#FFFFFF', lineWidth: 0, radius: lineWidth / 2.5});
+
+        canvasCtx.globalCompositeOperation = 'source-in';
+        canvasCtx.drawImage(results.image, 0, 0, canvasElement.width, canvasElement.height);
+
+        canvasCtx.globalCompositeOperation = 'destination-over';
+        canvasCtx.shadowBlur = 20;
+        canvasCtx.shadowColor = '#00ffff';
+
+        drawConnectors(canvasCtx, landmarks, HAND_CONNECTIONS, {color: '#00ffff', lineWidth: lineWidth + 4});
+        drawLandmarks(canvasCtx, landmarks, {color: '#00ffff', lineWidth: 0, radius: (lineWidth / 2.5) + 2});
+
+        canvasCtx.beginPath();
+        canvasCtx.moveTo(landmarks[0].x * w, landmarks[0].y * h);
+        canvasCtx.lineTo(landmarks[5].x * w, landmarks[5].y * h);
+        canvasCtx.lineTo(landmarks[17].x * w, landmarks[17].y * h);
+        canvasCtx.closePath();
+        canvasCtx.fillStyle = '#00ffff';
+        canvasCtx.fill();
+
+        canvasCtx.restore();
+
+        const indexTip = landmarks[8];
+
+        let screenX = (1 - indexTip.x) * window.innerWidth;
+        let screenY = indexTip.y * window.innerHeight;
+
+        screenX = Math.max(0, Math.min(window.innerWidth - 1, screenX));
+        screenY = Math.max(0, Math.min(window.innerHeight - 1, screenY));
+
+        const canvasX = indexTip.x * canvasElement.width;
+        const canvasY = indexTip.y * canvasElement.height;
+
+        drawFingerEffect(canvasX, canvasY);
+        checkHover(screenX, screenY);
+    } else {
+        resetHover();
+    }
+    canvasCtx.restore();
+}
+
+function drawFingerEffect(x, y) {
+    const dpr = window.devicePixelRatio || 1;
+
+    canvasCtx.save();
+
+    canvasCtx.shadowBlur = 15;
+    canvasCtx.shadowColor = '#fff';
+    canvasCtx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+    canvasCtx.beginPath();
+    canvasCtx.arc(x, y, 4 * dpr, 0, 2 * Math.PI);
+    canvasCtx.fill();
+
+    const gradient = canvasCtx.createRadialGradient(x, y, 0, x, y, 30 * dpr);
+    gradient.addColorStop(0, 'rgba(255, 105, 180, 0.8)');
+    gradient.addColorStop(0.5, 'rgba(255, 182, 193, 0.3)');
+    gradient.addColorStop(1, 'rgba(255, 182, 193, 0)');
+
+    canvasCtx.fillStyle = gradient;
+    canvasCtx.beginPath();
+    canvasCtx.arc(x, y, 30 * dpr, 0, 2 * Math.PI);
+    canvasCtx.fill();
+
+    const time = Date.now() / 100;
+    for(let i=0; i<3; i++) {
+        const angle = (time + i * 2) % (Math.PI * 2);
+        const dist = 15 * dpr + Math.sin(time * 2 + i) * 5 * dpr;
+        const px = x + Math.cos(angle) * dist;
+        const py = y + Math.sin(angle) * dist;
+
+        canvasCtx.fillStyle = `rgba(255, 255, 255, ${0.5 + Math.sin(time * 5 + i) * 0.5})`;
+        canvasCtx.beginPath();
+        canvasCtx.arc(px, py, 3 * dpr, 0, 2 * Math.PI);
+        canvasCtx.fill();
+    }
+
+    if (hoverTarget && hoverStartTime > 0) {
+        const elapsed = Date.now() - hoverStartTime;
+        const progress = Math.min(elapsed / HOVER_THRESHOLD, 1.0);
+
+        canvasCtx.save();
+        canvasCtx.translate(x, y);
+        canvasCtx.rotate(Date.now() / 200);
+
+        canvasCtx.shadowBlur = 15;
+        canvasCtx.shadowColor = '#00ffcc';
+        canvasCtx.strokeStyle = `rgba(0, 255, 204, ${0.6 + progress * 0.4})`;
+        canvasCtx.lineWidth = 2 * dpr;
+
+        canvasCtx.beginPath();
+        const sides = 6;
+        const radius = 35 * dpr * progress;
+        for(let i=0; i<=sides; i++) {
+            const theta = (i / sides) * 2 * Math.PI;
+            const px = Math.cos(theta) * radius;
+            const py = Math.sin(theta) * radius;
+            if(i===0) canvasCtx.moveTo(px, py);
+            else canvasCtx.lineTo(px, py);
+        }
+        canvasCtx.closePath();
+        canvasCtx.stroke();
+
+        canvasCtx.restore();
+
+        canvasCtx.strokeStyle = '#00ffcc';
+        canvasCtx.lineWidth = 4 * dpr;
+        canvasCtx.lineCap = 'round';
+        canvasCtx.beginPath();
+        canvasCtx.arc(x, y, 40 * dpr, -Math.PI / 2, (-Math.PI / 2) + (2 * Math.PI * progress));
+        canvasCtx.stroke();
+
+        if (progress >= 1.0) {
+            canvasCtx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+            canvasCtx.shadowColor = '#fff';
+            canvasCtx.shadowBlur = 50;
+            canvasCtx.beginPath();
+            canvasCtx.arc(x, y, 50 * dpr, 0, 2 * Math.PI);
+            canvasCtx.fill();
+        }
+    }
+
+    canvasCtx.restore();
+}
+
+function checkHover(x, y) {
+    const elements = document.elementsFromPoint(x, y);
+    let interactive = null;
+
+    for (const el of elements) {
+        const target = el.closest('.card, .game-btn, .music-toggle, .design-toggle');
+        if (target) {
+            interactive = target;
+            break;
+        }
+    }
+
+    if (interactive) {
+        if (hoverTarget !== interactive) {
+            resetHover();
+            hoverTarget = interactive;
+            hoverStartTime = Date.now();
+            interactive.classList.add('hovered');
+        } else {
+            const elapsed = Date.now() - hoverStartTime;
+            if (elapsed > HOVER_THRESHOLD) {
+                triggerClick(interactive);
+                resetHover();
+            }
+        }
+    } else {
+        resetHover();
+    }
+}
+
+function resetHover() {
+    if (hoverTarget) {
+        hoverTarget.classList.remove('hovered');
+    }
+    hoverTarget = null;
+    hoverStartTime = 0;
+}
+
+function triggerClick(element) {
+    console.log("Click triggered on", element);
+
+    element.style.transform = "scale(0.9)";
+    setTimeout(() => element.style.transform = "", 100);
+
+    element.click();
+}
+
+const hands = new Hands({locateFile: (file) => {
+    return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
+}});
+
+hands.setOptions({
+    maxNumHands: 1,
+    modelComplexity: 1,
+    minDetectionConfidence: 0.5,
+    minTrackingConfidence: 0.5
+});
+
+hands.onResults(onResults);
+
+const camera = new Camera(videoElement, {
+    onFrame: async () => {
+        await hands.send({image: videoElement});
+    },
+    width: 1280,
+    height: 720
+});
+
+camera.start();
+
+function resizeCanvas() {
+    const dpr = window.devicePixelRatio || 1;
+    canvasElement.width = window.innerWidth * dpr;
+    canvasElement.height = window.innerHeight * dpr;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// ==================== script.js ====================
+const state = {
+    deck: null,
+    playerHand: [],
+    cpuHand: [],
+    phase: 'init'
+};
+
+const stats = {
+    win: 0,
+    lose: 0,
+    draw: 0
+};
+
+const playerHandEl = document.getElementById('player-hand');
+const cpuHandEl = document.getElementById('cpu-hand');
+const playerRankEl = document.getElementById('player-hand-rank');
+const cpuRankEl = document.getElementById('cpu-hand-rank');
+const msgEl = document.getElementById('game-message');
+const btnDraw = document.getElementById('btn-draw');
+const btnShowdown = document.getElementById('btn-showdown');
+const btnReset = document.getElementById('btn-reset');
+
+const statWinEl = document.getElementById('stat-win');
+const statLoseEl = document.getElementById('stat-lose');
+const statRateEl = document.getElementById('stat-rate');
+
+const btnMusic = document.getElementById('btn-music');
+const btnDesign = document.getElementById('btn-design');
+
+function showToast(message) {
+    const toast = document.getElementById('toast-message');
+    toast.innerText = message;
+    toast.classList.add('show');
+
+    if (toast.timeoutId) clearTimeout(toast.timeoutId);
+
+    toast.timeoutId = setTimeout(() => {
+        toast.classList.remove('show');
+    }, 2000);
+}
+
+btnDesign.onclick = () => {
+    document.body.classList.toggle('theme-espoir');
+    const isEspoir = document.body.classList.contains('theme-espoir');
+    btnDesign.innerText = isEspoir ? "🎨 カイジ風" : "🎨 テーマ";
+    renderHands();
+    showToast(isEspoir ? "デザイン: カイジ風" : "デザイン: ノーマル");
+};
+
+function initGame() {
+    loadStats();
+    updateStatsUI();
+
+    state.deck = new Deck();
+    state.playerHand = [];
+    state.cpuHand = [];
+    state.phase = 'deal';
+
+    for(let i=0; i<5; i++) {
+        state.playerHand.push(state.deck.draw());
+        state.cpuHand.push(state.deck.draw());
+    }
+
+    playerRankEl.innerText = '';
+    playerRankEl.classList.remove('show');
+    cpuRankEl.innerText = '';
+    cpuRankEl.classList.remove('show');
+
+    renderHands();
+    updateMessage("交換するカードを選んでください");
+    msgEl.style.color = "#fff";
+
+    btnDraw.style.display = 'inline-block';
+    btnShowdown.style.display = 'inline-block';
+    btnReset.style.display = 'none';
+    btnDraw.disabled = false;
+    btnShowdown.disabled = false;
+}
+
+function loadStats() {
+    const saved = localStorage.getItem('pokerStats');
+    if (saved) {
+        const parsed = JSON.parse(saved);
+        stats.win = parsed.win || 0;
+        stats.lose = parsed.lose || 0;
+        stats.draw = parsed.draw || 0;
+    }
+}
+
+function saveStats() {
+    localStorage.setItem('pokerStats', JSON.stringify(stats));
+}
+
+function updateStatsUI() {
+    statWinEl.innerText = stats.win;
+    statLoseEl.innerText = stats.lose;
+
+    const total = stats.win + stats.lose + stats.draw;
+    let rate = 0;
+    if (total > 0) {
+        rate = Math.round((stats.win / total) * 100);
+    }
+    statRateEl.innerText = rate + '%';
+}
+
+// Web Audio API BGM (Jazz Lounge Style for Poker)
+let audioCtx = null;
+let isPlaying = false;
+let schedulerTimer = null;
+let masterGain = null;
+let reverbNode = null;
+
+const BGM = {
+    tempo: 75,
+    lookahead: 25.0,
+    scheduleAheadTime: 0.15,
+    nextNoteTime: 0,
+    currentStep: 0,
+    currentChord: 0,
+
+    chords: [
+        { root: 146.83, notes: [146.83, 174.61, 220.00, 261.63] },
+        { root: 98.00,  notes: [98.00, 123.47, 146.83, 174.61] },
+        { root: 130.81, notes: [130.81, 164.81, 196.00, 246.94] },
+        { root: 110.00, notes: [110.00, 130.81, 164.81, 196.00] },
+        { root: 146.83, notes: [146.83, 174.61, 220.00, 261.63] },
+        { root: 98.00,  notes: [98.00, 123.47, 146.83, 174.61] },
+        { root: 130.81, notes: [130.81, 164.81, 196.00, 246.94] },
+        { root: 82.41,  notes: [82.41, 103.83, 130.81, 155.56] },
+    ],
+
+    melodyPattern: [
+        { note: 392.00, duration: 0.4 },
+        { note: 440.00, duration: 0.2 },
+        { note: 523.25, duration: 0.6 },
+        { note: null, duration: 0.3 },
+        { note: 493.88, duration: 0.3 },
+        { note: 440.00, duration: 0.4 },
+        { note: 392.00, duration: 0.5 },
+        { note: null, duration: 0.2 },
+        { note: 329.63, duration: 0.4 },
+        { note: 349.23, duration: 0.3 },
+        { note: 392.00, duration: 0.6 },
+        { note: null, duration: 0.4 },
+        { note: 440.00, duration: 0.3 },
+        { note: 523.25, duration: 0.4 },
+        { note: 587.33, duration: 0.5 },
+        { note: 523.25, duration: 0.8 },
+    ],
+    melodyIndex: 0,
+    nextMelodyTime: 0,
+
+    init() {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.4;
+
+        reverbNode = this.createReverb();
+        reverbNode.connect(masterGain);
+        masterGain.connect(audioCtx.destination);
+    },
+
+    createReverb() {
+        const convolver = audioCtx.createConvolver();
+        const rate = audioCtx.sampleRate;
+        const length = rate * 2;
+        const impulse = audioCtx.createBuffer(2, length, rate);
+
+        for (let channel = 0; channel < 2; channel++) {
+            const channelData = impulse.getChannelData(channel);
+            for (let i = 0; i < length; i++) {
+                channelData[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 2.5);
+            }
+        }
+        convolver.buffer = impulse;
+        return convolver;
+    },
+
+    playPiano(freq, time, duration, velocity = 0.12) {
+        const osc1 = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const filter = audioCtx.createBiquadFilter();
+
+        osc1.type = 'triangle';
+        osc2.type = 'sine';
+        osc1.frequency.value = freq;
+        osc2.frequency.value = freq * 2.01;
+
+        filter.type = 'lowpass';
+        filter.frequency.value = 2000;
+        filter.Q.value = 1;
+
+        osc1.connect(filter);
+        osc2.connect(filter);
+        filter.connect(gain);
+
+        const dryGain = audioCtx.createGain();
+        dryGain.gain.value = 0.7;
+        gain.connect(dryGain);
+        dryGain.connect(masterGain);
+
+        const wetGain = audioCtx.createGain();
+        wetGain.gain.value = 0.3;
+        gain.connect(wetGain);
+        wetGain.connect(reverbNode);
+
+        gain.gain.setValueAtTime(0, time);
+        gain.gain.linearRampToValueAtTime(velocity, time + 0.02);
+        gain.gain.exponentialRampToValueAtTime(velocity * 0.6, time + 0.1);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + duration);
+
+        osc1.start(time);
+        osc2.start(time);
+        osc1.stop(time + duration + 0.1);
+        osc2.stop(time + duration + 0.1);
+    },
+
+    playBass(freq, time, duration) {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const filter = audioCtx.createBiquadFilter();
+
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+
+        filter.type = 'lowpass';
+        filter.frequency.value = 400;
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(masterGain);
+
+        gain.gain.setValueAtTime(0, time);
+        gain.gain.linearRampToValueAtTime(0.15, time + 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + duration);
+
+        osc.start(time);
+        osc.stop(time + duration + 0.1);
+    },
+
+    playHiHat(time, velocity = 0.04) {
+        const bufferSize = audioCtx.sampleRate * 0.05;
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+
+        for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 3);
+        }
+
+        const source = audioCtx.createBufferSource();
+        const gain = audioCtx.createGain();
+        const filter = audioCtx.createBiquadFilter();
+
+        source.buffer = buffer;
+        filter.type = 'highpass';
+        filter.frequency.value = 7000;
+
+        source.connect(filter);
+        filter.connect(gain);
+        gain.connect(masterGain);
+
+        gain.gain.setValueAtTime(velocity, time);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + 0.08);
+
+        source.start(time);
+    },
+
+    playRide(time) {
+        const bufferSize = audioCtx.sampleRate * 0.3;
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+
+        for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 2);
+        }
+
+        const source = audioCtx.createBufferSource();
+        const gain = audioCtx.createGain();
+        const filter = audioCtx.createBiquadFilter();
+
+        source.buffer = buffer;
+        filter.type = 'bandpass';
+        filter.frequency.value = 5000;
+        filter.Q.value = 0.5;
+
+        source.connect(filter);
+        filter.connect(gain);
+        gain.connect(reverbNode);
+
+        gain.gain.setValueAtTime(0.03, time);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + 0.4);
+
+        source.start(time);
+    },
+
+    scheduler() {
+        while (this.nextNoteTime < audioCtx.currentTime + this.scheduleAheadTime) {
+            this.scheduleStep(this.currentStep, this.nextNoteTime);
+            this.nextStep();
+        }
+        schedulerTimer = window.setTimeout(() => this.scheduler(), this.lookahead);
+    },
+
+    scheduleStep(step, time) {
+        const beatInMeasure = step % 8;
+        const chord = this.chords[this.currentChord];
+
+        if (beatInMeasure === 0 || beatInMeasure === 4) {
+            this.playBass(chord.root, time, 0.8);
+        }
+
+        if (beatInMeasure === 1 || beatInMeasure === 4 || beatInMeasure === 6) {
+            chord.notes.forEach((note, i) => {
+                this.playPiano(note * 2, time + i * 0.01, 0.4, 0.06);
+            });
+        }
+
+        if (beatInMeasure % 2 === 0) {
+            this.playRide(time);
+        } else {
+            this.playHiHat(time, 0.025);
+        }
+
+        if (time >= this.nextMelodyTime) {
+            const melodyNote = this.melodyPattern[this.melodyIndex];
+            if (melodyNote.note) {
+                this.playPiano(melodyNote.note, time, melodyNote.duration, 0.1);
+            }
+            this.nextMelodyTime = time + melodyNote.duration + 0.1;
+            this.melodyIndex = (this.melodyIndex + 1) % this.melodyPattern.length;
+        }
+
+        if (beatInMeasure === 7) {
+            this.currentChord = (this.currentChord + 1) % this.chords.length;
+        }
+    },
+
+    nextStep() {
+        const secondsPerBeat = 60.0 / this.tempo / 2;
+        this.nextNoteTime += secondsPerBeat;
+        this.currentStep++;
+    },
+
+    start() {
+        if (!audioCtx) this.init();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        this.currentStep = 0;
+        this.currentChord = 0;
+        this.melodyIndex = 0;
+        this.nextNoteTime = audioCtx.currentTime;
+        this.nextMelodyTime = audioCtx.currentTime;
+        this.scheduler();
+    },
+
+    stop() {
+        if (schedulerTimer) clearTimeout(schedulerTimer);
+    }
+};
+
+// Sound Effects (SE)
+const SE = {
+    ctx: null,
+
+    init() {
+        if (!this.ctx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioContext();
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+    },
+
+    cardSelect() {
+        this.init();
+        const ctx = this.ctx;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1200, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(800, ctx.currentTime + 0.08);
+
+        gain.gain.setValueAtTime(0.15, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(ctx.currentTime);
+        osc.stop(ctx.currentTime + 0.1);
+    },
+
+    cardDeselect() {
+        this.init();
+        const ctx = this.ctx;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(600, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(400, ctx.currentTime + 0.06);
+
+        gain.gain.setValueAtTime(0.1, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.06);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(ctx.currentTime);
+        osc.stop(ctx.currentTime + 0.08);
+    },
+
+    confirm() {
+        this.init();
+        const ctx = this.ctx;
+        const now = ctx.currentTime;
+
+        [523.25, 659.25].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+
+            osc.type = 'triangle';
+            osc.frequency.value = freq;
+
+            gain.gain.setValueAtTime(0, now);
+            gain.gain.linearRampToValueAtTime(0.12, now + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+
+            osc.start(now + i * 0.03);
+            osc.stop(now + 0.3);
+        });
+    },
+
+    win() {
+        this.init();
+        const ctx = this.ctx;
+        const now = ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+
+        notes.forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+
+            osc.type = 'triangle';
+            osc.frequency.value = freq;
+
+            const startTime = now + i * 0.1;
+            gain.gain.setValueAtTime(0, startTime);
+            gain.gain.linearRampToValueAtTime(0.15, startTime + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.4);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+
+            osc.start(startTime);
+            osc.stop(startTime + 0.5);
+        });
+    },
+
+    lose() {
+        this.init();
+        const ctx = this.ctx;
+        const now = ctx.currentTime;
+        const notes = [392.00, 349.23, 311.13];
+
+        notes.forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+
+            osc.type = 'triangle';
+            osc.frequency.value = freq;
+
+            const startTime = now + i * 0.15;
+            gain.gain.setValueAtTime(0, startTime);
+            gain.gain.linearRampToValueAtTime(0.12, startTime + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.35);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+
+            osc.start(startTime);
+            osc.stop(startTime + 0.4);
+        });
+    },
+
+    draw() {
+        this.init();
+        const ctx = this.ctx;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = 'triangle';
+        osc.frequency.value = 440;
+
+        gain.gain.setValueAtTime(0.1, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(ctx.currentTime);
+        osc.stop(ctx.currentTime + 0.35);
+    }
+};
+
+btnMusic.onclick = () => {
+    if (!isPlaying) {
+        BGM.start();
+        isPlaying = true;
+        btnMusic.innerText = "🔊 BGM";
+        btnMusic.classList.add('playing');
+        showToast("BGM: ON");
+    } else {
+        BGM.stop();
+        isPlaying = false;
+        btnMusic.innerText = "🔇 BGM";
+        btnMusic.classList.remove('playing');
+        showToast("BGM: OFF");
+    }
+};
+
+function renderHands(newCardIndices = []) {
+    playerHandEl.innerHTML = '';
+    state.playerHand.forEach((card, index) => {
+        const cardEl = createCardElement(card, index, true);
+        if (newCardIndices.includes(index)) {
+            cardEl.classList.add('new-card');
+        }
+        playerHandEl.appendChild(cardEl);
+    });
+
+    cpuHandEl.innerHTML = '';
+    state.cpuHand.forEach((card, index) => {
+        const isFaceUp = state.phase === 'end';
+        const cardEl = createCardElement(card, index, false, isFaceUp);
+        cpuHandEl.appendChild(cardEl);
+    });
+}
+
+function createCardElement(card, index, isPlayer, isFaceUp = true) {
+    const el = document.createElement('div');
+    el.className = 'card';
+
+    el.dataset.suit = card.suit;
+    let rankStr = {1: 'A', 11: 'J', 12: 'Q', 13: 'K'}[card.rank] || card.rank;
+    el.dataset.rank = rankStr;
+
+    if (!isFaceUp) {
+        el.classList.add('back');
+    } else {
+        el.style.backgroundImage = `url(${card.imageUrl})`;
+        el.style.backgroundSize = 'cover';
+        el.style.backgroundPosition = 'center';
+        el.innerText = '';
+    }
+
+    if (isPlayer) {
+        el.onclick = () => {
+            if (state.phase !== 'deal') return;
+            const wasSelected = el.classList.contains('selected');
+            el.classList.toggle('selected');
+            if (wasSelected) {
+                SE.cardDeselect();
+            } else {
+                SE.cardSelect();
+            }
+        };
+    }
+    return el;
+}
+
+function updateMessage(text) {
+    msgEl.innerText = text;
+}
+
+btnDraw.onclick = () => {
+    if (state.phase !== 'deal') return;
+    SE.confirm();
+
+    const cardEls = playerHandEl.children;
+    let drawCount = 0;
+    const newIndices = [];
+
+    for (let i = 0; i < cardEls.length; i++) {
+        if (cardEls[i].classList.contains('selected')) {
+            state.playerHand[i] = state.deck.draw();
+            newIndices.push(i);
+            drawCount++;
+        }
+    }
+
+    const cpuDrawCount = Math.floor(Math.random() * 3);
+    for(let i=0; i<cpuDrawCount; i++) {
+        state.cpuHand[i] = state.deck.draw();
+    }
+
+    state.phase = 'showdown';
+    renderHands(newIndices);
+    updateMessage(`交換完了！勝負してください`);
+
+    btnDraw.disabled = true;
+};
+
+btnShowdown.onclick = () => {
+    if (state.phase !== 'deal' && state.phase !== 'showdown') return;
+    SE.confirm();
+
+    state.phase = 'end';
+    renderHands();
+
+    const playerResult = evaluateHand(state.playerHand);
+    const cpuResult = evaluateHand(state.cpuHand);
+
+    let resultMsg = "";
+    if (playerResult.score > cpuResult.score) {
+        resultMsg = "WIN";
+        msgEl.style.color = "#00ff00";
+        stats.win++;
+        SE.win();
+    } else if (playerResult.score < cpuResult.score) {
+        resultMsg = "LOSE";
+        msgEl.style.color = "#ff0000";
+        stats.lose++;
+        SE.lose();
+    } else {
+        resultMsg = "DRAW";
+        msgEl.style.color = "#ffffff";
+        stats.draw++;
+        SE.draw();
+    }
+
+    saveStats();
+    updateStatsUI();
+
+    updateMessage(resultMsg);
+
+    playerRankEl.innerText = playerResult.name;
+    playerRankEl.classList.add('show');
+    cpuRankEl.innerText = cpuResult.name;
+    cpuRankEl.classList.add('show');
+
+    btnDraw.style.display = 'none';
+    btnShowdown.style.display = 'none';
+    btnReset.style.display = 'inline-block';
+};
+
+btnReset.onclick = () => {
+    SE.confirm();
+    initGame();
+};
+
+// ゲーム開始
+initGame();
+
+// BGMをデフォルトでON（ユーザー操作後に開始）
+document.addEventListener('click', function startBGM() {
+    if (!isPlaying) {
+        BGM.start();
+        isPlaying = true;
+        btnMusic.innerText = "🔊 BGM";
+        btnMusic.classList.add('playing');
+    }
+    document.removeEventListener('click', startBGM);
+}, { once: true });
+    </script>
+</body>
+</html>
