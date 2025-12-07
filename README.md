@@ -6,7 +6,7 @@
 
 [hand-gesture-poker](https://sinjorjob.github.io/Hand-Gesture-Poker/)
 
-<img width="1354" height="613" alt="image" src="https://github.com/user-attachments/assets/1d8c607b-6d64-4ba7-8ce7-8ff7d96ab410" />
+<img width="1348" height="611" alt="image" src="https://github.com/user-attachments/assets/5452803c-d3e6-4d94-9bfd-5e68b6a50306" />
 
 
 ### できたもの
