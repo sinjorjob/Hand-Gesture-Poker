@@ -34,10 +34,5 @@
 - Web Audio API（BGM・効果音）
 - Deck of Cards API（カード画像）
 
-### デモ
-
-GitHub Pages: [こちら](https://your-username.github.io/hand-poker-game/)
-
----
 
 
